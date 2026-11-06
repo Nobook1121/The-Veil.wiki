@@ -35,13 +35,18 @@
 
 来源：`routes/setup.py`
 
-系统内还没有任何 `OWNER` 时，`/api/setup/status` 的 `setup_required` 为 `true`，前端会弹出五步向导。
+系统内还没有任何 `OWNER` 时，`/api/setup/status` 的 `setup_required` 为 `true`，前端会弹出七步向导。
 
 - `GET /api/setup/status`：读取引导状态（是否需要引导、站点信息、AI 配置状态）。
 - `POST /api/setup/dismiss`：关闭引导。
 - `POST /api/setup/site`：保存站点名称等基础信息。
 - `POST /api/setup/ai`：保存向导中的 AI 平台配置。
 - `POST /api/setup/ai/test`：测试 AI 连接是否可用。
+- `POST /api/setup/features`：保存可选功能开关 `{music, illustration, voice}`（均为布尔值，缺省为 `false`），写入 `[immersive]` 的 `music_enabled` / `illustration_enabled` / `voice_enabled`；三项默认关闭，避免新实例立即触发外部调用。
+- `GET /api/setup/embedding/status`：读取 Embedding 步骤状态（本地模型是否就绪、下载进度、云端可选平台，并回传当前生效的 `local_embedding_repo`）。只读接口。
+- `POST /api/setup/embedding/download`：后台下载本地 Embedding 模型，仓库取自 `general.toml` 的 `[ai] local_embedding_repo`（请求体可用 `repo` 显式覆盖）。
+- `POST /api/setup/embedding/upload`：上传模型 `.zip` 或散文件，自动展开顶层目录后落盘。
+- `POST /api/setup/embedding/cloud`：复用已配置 AI 平台，写入 embedding 接口并开启 `cloud_embedding_enabled`。
 - `POST /api/setup/owner`：创建首个最高权限（OWNER）账号，完成后自动登录。
 
 ---
@@ -92,6 +97,8 @@
 - `GET /api/character-catalogs/skills`：技能目录（含专精与中文变体）。
 - `GET /api/character-catalogs/weapons`：武器目录。
 - `GET /api/characters`：列出当前用户的角色卡。
+- `POST /api/characters/generate`：用 AI 生成一张角色卡（可选 `scenario_id`、`description`，
+  返回 `character` 与用量信息；生成失败返回 502，`error` 中携带失败分类）。
 - `PUT /api/characters/<character_id>`：更新角色卡。
 - `DELETE /api/characters/<character_id>`：删除角色卡。
 - `GET /api/character-gallery`：浏览角色卡广场。
@@ -195,6 +202,10 @@
 - `POST /api/rooms/<room_id>/scenario-switch`：切换剧本。
 - `POST /api/rooms/<room_id>/scenario-migration`：在换剧本时迁移剧情进度。
 - `GET|PUT /api/rooms/<room_id>/house-rules`：读取 / 保存房间规则（含技能基础值覆盖）。
+- `GET /api/rooms/<room_id>/console/log`：读取本房间控制台日志（可按 `level` / `search` / `limit` 过滤）。
+- `GET /api/rooms/<room_id>/console/commands`：读取房间控制台命令白名单与帮助文本。
+- `POST /api/rooms/<room_id>/console/command`：执行一条房间范围内命令（body: `{command}`）。
+- `DELETE /api/rooms/<room_id>/console/log`：清空本房间控制台日志（破坏性，已归档房间拒绝）。
 - `POST /api/rooms/<room_id>/archive`：归档房间。
 - `GET /api/rooms/<room_id>/archive`：读取归档房间内容（别名 `GET /api/room-archives/<room_id>`）。
 - `GET /api/room-archives`：列出归档房间（别名 `GET /api/rooms/archives`）。
@@ -232,7 +243,8 @@
 
 来源：`routes/config.py`
 
-- `POST /api/config/<config_name>`：保存通用配置。
+- `GET /api/config/general`：读取五层合并后的生效通用配置（`{section: {key: value}}`）与 `overrides`（被环境变量/CLI 锁定的键及来源）；无需登录（主题渲染需要），穿透令牌等密钥字段掩码为空串。
+- `POST /api/config/<config_name>`：保存通用配置。与磁盘用户文件逐键 diff 只写变更键（注释保留写入）；部署层锁定键与密钥字段拒绝写入。
 - `GET|POST /api/config/permissions`：读取 / 保存权限节点配置。
 - `GET /api/config/aiplatform`：列出已配置的 AI 平台。
 - `POST /api/config/aiplatform/<platform>`：保存指定平台配置。
@@ -269,7 +281,7 @@
 - `GET /api/themes`：只读主题目录与设计 token 契约，供第三方开发者为网页开发自定义主题与组件。
   - 返回 `default_theme`、`selectors`（主题选择器值与对应主题 id，含 `system`）、`themes`（每个主题的 `id`、`label_key`、`body_classes`、`color_scheme` 与 `tokens`）。
   - `token_contract.css_variables` 给出 token 键名到 CSS 变量的映射；组件只要使用这些 `--theme-*` 变量即可自动适配全部主题。
-  - 该接口为纯新增能力，不改变现有主题切换逻辑：运行时主题仍由 `body` 上的类名（`theme-light`、`theme-dark`、`theme-cyber-2`、`theme-tome`）决定。
+  - 该接口为纯新增能力，不改变现有主题切换逻辑：运行时主题仍由 `body` 上的类名（`theme-light`、`theme-dark`、`theme-cyber-2`、`theme-tome`、`theme-coc`）决定。
 
 ---
 
