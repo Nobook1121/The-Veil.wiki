@@ -196,15 +196,23 @@
 - `GET /api/rooms/<room_id>`：读取房间详情、成员与当前消息。
 - `DELETE /api/rooms/<room_id>`：删除房间；仅房主、`ADMIN` 或 `OWNER` 可操作。
 - `GET /api/rooms/<room_id>/spectate`：读取旁观信息。
+- `GET /api/rooms/<room_id>/members/<user_id>/character-diff`：读取该成员「房间快照 vs 持久角色卡」的差异，
+  用于卡面标记「房间内临时」。只返回实际变化的字段（属性、技能、HP/SAN/MP、现金、物品与武器数量），
+  每项为 `{ "current": 当前值, "saved": 保存值 }`；未绑定持久卡时 `diff` 为空对象。仅房间成员或具备
+  `characters.manage_all` 的管理员可读。
 - `PUT /api/rooms/<room_id>/members/<user_id>/character`：为成员绑定角色卡。
 - `PUT /api/rooms/<room_id>/members/<user_id>/role`：调整成员在房间内的角色。
 - `DELETE /api/rooms/<room_id>/members/<user_id>`：移除成员。
 - `POST /api/rooms/<room_id>/scenario-switch`：切换剧本。
 - `POST /api/rooms/<room_id>/scenario-migration`：在换剧本时迁移剧情进度。
-- `GET|PUT /api/rooms/<room_id>/house-rules`：读取 / 保存房间规则（含技能基础值覆盖）。
+- `GET|PUT /api/rooms/<room_id>/house-rules`：读取 / 保存房间规则（含技能基础值覆盖）。理智结构化开关默认关闭：`coc7_sanity_state`（总开关）、`coc7_sanity_mythos`、`coc7_sanity_habituation`、`coc7_sanity_reality`、`coc7_sanity_bout`、`coc7_sanity_traits`；开启后结构化精神状态保存在角色卡 `extensions.mental`，命令入口见 [控制台命令](控制台命令.md)。
 - `GET /api/rooms/<room_id>/console/log`：读取本房间控制台日志（可按 `level` / `search` / `limit` 过滤）。
 - `GET /api/rooms/<room_id>/console/commands`：读取房间控制台命令白名单与帮助文本。
 - `POST /api/rooms/<room_id>/console/command`：执行一条房间范围内命令（body: `{command}`）。
+- `GET /api/rooms/<room_id>/console/ai-changes`：读取本房间 AI 写卡记录（仅房主 / 房间管理员 / 系统管理员）。
+- `POST /api/rooms/<room_id>/console/ai-changes/<record_id>/rollback`：回滚一条 AI 写卡记录：恢复字段、
+  撤销对应待写回项、同步房间快照并标记「已回滚」；重复回滚幂等，已归档房间返回 409，成功后广播
+  `room_members_changed`。
 - `DELETE /api/rooms/<room_id>/console/log`：清空本房间控制台日志（破坏性，已归档房间拒绝）。
 - `POST /api/rooms/<room_id>/archive`：归档房间。
 - `GET /api/rooms/<room_id>/archive`：读取归档房间内容（别名 `GET /api/room-archives/<room_id>`）。
